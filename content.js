@@ -1,155 +1,152 @@
-let running = false;
 let stopRequested = false;
+let count = 0;
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg.type === "RUN_SITE_AUTOMATION") {
-    running = true;
     stopRequested = false;
+    count = 0;
     runSiteAutomation(msg.site, msg.settings).catch(console.error);
     sendResponse({ ok: true });
     return true;
   }
   if (msg.type === "STOP_SITE_AUTOMATION") {
     stopRequested = true;
-    running = false;
     sendResponse({ ok: true });
     return true;
   }
 });
 
-function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
 async function runSiteAutomation(site, settings) {
-  const delay = settings.delay * 1000;
-  const max = settings.max;
+  const delay = Math.max(800, (settings.delay || 2) * 1000);
+  const max = settings.max || 10;
 
-  if (site === "linkedin") {
-    await runLinkedIn(max, delay);
-  } else if (site === "naukri") {
-    await runNaukri(max, delay);
-  } else if (site === "indeed") {
-    await runIndeed(max, delay);
-  }
-  running = false;
+  if (site === "linkedin") await runLinkedIn(max, delay);
+  else if (site === "naukri") await runNaukri(max, delay);
+  else if (site === "indeed") await runIndeed(max, delay);
 }
 
 async function runLinkedIn(max, delay) {
-  let count = 0;
-  await sleep(2000);
+  await sleep(1500);
 
   while (count < max && !stopRequested) {
-    const buttons = Array.from(document.querySelectorAll("button"));
-    const easyApply = buttons.find(b =>
-      /easy apply/i.test(b.textContent || "") &&
-      !b.disabled &&
-      b.offsetParent !== null
-    );
-    if (!easyApply) break;
+    // Find Easy Apply buttons on the left panel
+    const buttons = Array.from(document.querySelectorAll("button"))
+      .filter(b => /easy apply/i.test(b.textContent || "") && !b.disabled && b.offsetParent !== null);
 
-    easyApply.click();
+    if (!buttons.length) {
+      // Scroll the job list to load more
+      const list = document.querySelector(".jobs-search-results-list");
+      if (list) {
+        list.scrollTop += 600;
+        await sleep(1200);
+        continue;
+      }
+      break;
+    }
+
+    const btn = buttons[0];
+    btn.click();
     await sleep(delay);
 
-    await handleLinkedInModal();
-    await sleep(delay);
+    // Handle modal
+    const modal = document.querySelector('[role="dialog"]');
+    if (modal) {
+      const submit = modal.querySelector('button[aria-label="Submit application"]');
+      if (submit) {
+        submit.click();
+        await sleep(delay);
+      } else {
+        // Some modals need Next/Review clicks first
+        const next = Array.from(modal.querySelectorAll("button"))
+          .find(b => /next|review/i.test(b.textContent || ""));
+        if (next) {
+          next.click();
+          await sleep(delay);
+          const submit2 = modal.querySelector('button[aria-label="Submit application"]');
+          if (submit2) {
+            submit2.click();
+            await sleep(delay);
+          }
+        }
+      }
+      const close = modal.querySelector('button[aria-label="Dismiss"]');
+      if (close) close.click();
+      await sleep(800);
+    }
 
     count++;
-    await scrollJobList();
-    await sleep(1500);
-  }
-}
 
-async function handleLinkedInModal() {
-  await sleep(1500);
-  const modal = document.querySelector('[role="dialog"]');
-  if (!modal) return;
-
-  const submitBtn = modal.querySelector('button[aria-label="Submit application"]');
-  if (submitBtn) {
-    submitBtn.click();
-    await sleep(2000);
-  }
-
-  const closeBtn = modal.querySelector('button[aria-label="Dismiss"]');
-  if (closeBtn) {
-    closeBtn.click();
+    // Move to next job: scroll list further
+    const list = document.querySelector(".jobs-search-results-list");
+    if (list) list.scrollTop += 600;
     await sleep(1000);
   }
 }
 
-async function scrollJobList() {
-  const list = document.querySelector(".jobs-search-results-list");
-  if (list) list.scrollTop += 400;
-}
-
 async function runNaukri(max, delay) {
-  let count = 0;
-  await sleep(2000);
+  await sleep(1500);
 
   while (count < max && !stopRequested) {
-    const buttons = Array.from(document.querySelectorAll("button, a"));
-    const applyBtn = buttons.find(b =>
-      /apply/i.test(b.textContent || "") &&
-      !b.disabled &&
-      b.offsetParent !== null &&
-      !/company/i.test(b.textContent || "")
-    );
-    if (!applyBtn) break;
+    const applyBtn = Array.from(document.querySelectorAll("button, a"))
+      .find(b => /apply/i.test(b.textContent || "") && !b.disabled && b.offsetParent !== null && !/company/i.test(b.textContent || ""));
+
+    if (!applyBtn) {
+      window.scrollBy(0, 800);
+      await sleep(1500);
+      if (window.scrollY + window.innerHeight >= document.body.scrollHeight) break;
+      continue;
+    }
 
     applyBtn.click();
     await sleep(delay);
-    await handleNaukriModal();
-    await sleep(delay);
+
+    // Handle modal if present
+    const modal = document.querySelector(".apply-modal, .modal, [role='dialog']");
+    if (modal) {
+      const submit = modal.querySelector("button");
+      if (submit) {
+        submit.click();
+        await sleep(delay);
+      }
+    }
 
     count++;
-    window.scrollBy(0, 400);
-    await sleep(1500);
-  }
-}
-
-async function handleNaukriModal() {
-  await sleep(1500);
-  const modal = document.querySelector(".apply-modal, .modal, [role='dialog']");
-  if (!modal) return;
-  const submitBtn = modal.querySelector("button");
-  if (submitBtn) {
-    submitBtn.click();
-    await sleep(2000);
+    window.scrollBy(0, 600);
+    await sleep(1000);
   }
 }
 
 async function runIndeed(max, delay) {
-  let count = 0;
-  await sleep(2000);
+  await sleep(1500);
 
   while (count < max && !stopRequested) {
-    const buttons = Array.from(document.querySelectorAll("button"));
-    const easyApply = buttons.find(b =>
-      /easy apply/i.test(b.textContent || "") &&
-      !b.disabled &&
-      b.offsetParent !== null
-    );
-    if (!easyApply) break;
+    const easyApply = Array.from(document.querySelectorAll("button"))
+      .find(b => /easy apply/i.test(b.textContent || "") && !b.disabled && b.offsetParent !== null);
+
+    if (!easyApply) {
+      window.scrollBy(0, 800);
+      await sleep(1500);
+      if (window.scrollY + window.innerHeight >= document.body.scrollHeight) break;
+      continue;
+    }
 
     easyApply.click();
     await sleep(delay);
 
-    await handleIndeedModal();
-    await sleep(delay);
+    const modal = document.querySelector('[role="dialog"]');
+    if (modal) {
+      const submit = Array.from(modal.querySelectorAll("button"))
+        .find(b => /submit/i.test(b.textContent || ""));
+      if (submit) {
+        submit.click();
+        await sleep(delay);
+      }
+    }
 
     count++;
-    window.scrollBy(0, 400);
-    await sleep(1500);
-  }
-}
-
-async function handleIndeedModal() {
-  await sleep(1500);
-  const modal = document.querySelector('[role="dialog"]');
-  if (!modal) return;
-  const submitBtn = Array.from(modal.querySelectorAll("button"))
-    .find(b => /submit/i.test(b.textContent || ""));
-  if (submitBtn) {
-    submitBtn.click();
-    await sleep(2000);
+    window.scrollBy(0, 600);
+    await sleep(1000);
   }
 }
