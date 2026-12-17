@@ -33,5 +33,5 @@ async function startAutomation(settings) {
     await sleep(settings.max * (settings.delay + 2) * 1000 + 5000);
   }
 
-  await chrome.storage.local.set({ running: false });
+  await chrome.storage.local.set({ running: true, count: 0, activeSite: target.site });
 }
