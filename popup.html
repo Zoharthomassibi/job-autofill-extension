@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Job Auto-Apply</title>
+<style>
+  :root{
+    --bg:#0B0E14;--surface:#121722;--surface-2:#182030;--border:#242C3D;
+    --text:#E6EAF2;--muted:#8A93A6;--accent:#4C7DFF;--green:#2ECC8F;--red:#FF5C6C;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    width:320px;background:var(--bg);color:var(--text);
+    font-family:system-ui,-apple-system,'Segoe UI',sans-serif;
+    padding:16px;font-size:13px;
+  }
+  h1{font-size:15px;font-weight:700;margin-bottom:2px}
+  .sub{font-size:11px;color:var(--muted);margin-bottom:14px}
+  .field{margin-bottom:12px}
+  label{display:block;font-size:11px;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:.04em}
+  input[type="text"], input[type="number"]{
+    width:100%;background:var(--surface-2);border:1px solid var(--border);
+    color:var(--text);border-radius:7px;padding:7px 9px;font-size:12px;
+  }
+  input:focus{outline:none;border-color:var(--accent)}
+  .sites{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+  .site{
+    display:flex;align-items:center;gap:8px;background:var(--surface);
+    border:1px solid var(--border);border-radius:7px;padding:7px 10px;cursor:pointer;
+  }
+  .site:hover{border-color:var(--accent)}
+  .site input{margin:0}
+  .site span{font-size:12px}
+  .btn{
+    width:100%;background:var(--accent);color:#fff;border:none;border-radius:8px;
+    padding:9px;font-size:12px;font-weight:600;cursor:pointer;margin-bottom:6px;
+  }
+  .btn:hover{filter:brightness(1.1)}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+  .btn-ghost{background:transparent;border:1px solid var(--border);color:var(--text)}
+  .btn-ghost:hover{border-color:var(--accent)}
+  .status{font-size:11px;color:var(--muted);margin-top:8px;line-height:1.4;min-height:16px}
+  .note{font-size:10px;color:var(--muted);margin-top:10px;line-height:1.4;border-top:1px solid var(--border);padding-top:8px}
+</style>
+</head>
+<body>
+  <h1>Job Auto-Apply</h1>
+  <div class="sub">Runs in your logged-in browser</div>
+
+  <div class="field">
+    <label>Job role</label>
+    <input id="role" type="text" placeholder="python developer" value="python developer" />
+  </div>
+
+  <div class="field">
+    <label>Location</label>
+    <input id="location" type="text" placeholder="India" value="India" />
+  </div>
+
+  <div class="field">
+    <label>Max applications per site</label>
+    <input id="max" type="number" value="10" min="1" max="50" />
+  </div>
+
+  <div class="field">
+    <label>Delay between clicks (seconds)</label>
+    <input id="delay" type="number" value="3" min="1" max="15" />
+  </div>
+
+  <div class="field">
+    <label>Select sites</label>
+    <div class="sites">
+      <label class="site"><input type="checkbox" id="site-linkedin" checked><span>LinkedIn (Easy Apply)</span></label>
+      <label class="site"><input type="checkbox" id="site-naukri" checked><span>Naukri (Apply)</span></label>
+      <label class="site"><input type="checkbox" id="site-indeed" checked><span>Indeed (Easy Apply)</span></label>
+    </div>
+  </div>
+
+  <button class="btn" id="start-btn">Start Applying</button>
+  <button class="btn btn-ghost" id="stop-btn" disabled>Stop</button>
+
+  <div class="status" id="status">Ready.</div>
+  <div class="note">
+    Make sure you're logged in to each site first. The extension runs in your active tab and clicks Apply buttons with a delay. Use responsibly.
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
