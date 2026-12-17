@@ -22,57 +22,87 @@ async function runSiteAutomation(site, settings) {
 }
 
 async function runLinkedIn(max, delay) {
-  await sleep(1500);
+  await sleep(2000);
+
+  const appliedJobIds = new Set();
 
   while (count < max && !stopRequested) {
-    // Find Easy Apply buttons on the left panel
-    const buttons = Array.from(document.querySelectorAll("button"))
-      .filter(b => /easy apply/i.test(b.textContent || "") && !b.disabled && b.offsetParent !== null);
+    // Find all job cards in the left list
+    const jobCards = Array.from(document.querySelectorAll(
+      'li.jobs-search-results__list-item, li[data-occludable-job-id]'
+    ));
 
-    if (!buttons.length) {
-      // Scroll the job list to load more
-      const list = document.querySelector(".jobs-search-results-list");
+    // Find the first job card not yet applied to
+    const nextCard = jobCards.find(card => {
+      const id = card.getAttribute('data-occludable-job-id') ||
+                 card.querySelector('[data-job-id]')?.getAttribute('data-job-id');
+      return id && !appliedJobIds.has(id);
+    });
+
+    if (!nextCard) {
+      // Scroll the list to load more and retry
+      const list = document.querySelector('.jobs-search-results-list');
       if (list) {
-        list.scrollTop += 600;
-        await sleep(1200);
+        list.scrollTop += 800;
+        await sleep(1500);
         continue;
       }
       break;
     }
 
-    const btn = buttons[0];
-    btn.click();
-    await sleep(delay);
+    const jobId = nextCard.getAttribute('data-occludable-job-id') ||
+                  nextCard.querySelector('[data-job-id]')?.getAttribute('data-job-id');
 
-    // Handle modal
-    const modal = document.querySelector('[role="dialog"]');
-    if (modal) {
-      const submit = modal.querySelector('button[aria-label="Submit application"]');
-      if (submit) {
-        submit.click();
-        await sleep(delay);
-      } else {
-        // Some modals need Next/Review clicks first
-        const next = Array.from(modal.querySelectorAll("button"))
-          .find(b => /next|review/i.test(b.textContent || ""));
-        if (next) {
-          next.click();
-          await sleep(delay);
-          const submit2 = modal.querySelector('button[aria-label="Submit application"]');
-          if (submit2) {
-            submit2.click();
-            await sleep(delay);
-          }
-        }
-      }
-      const close = modal.querySelector('button[aria-label="Dismiss"]');
-      if (close) close.click();
-      await sleep(800);
+    // Click the job card to load its details on the right
+    nextCard.click();
+    await sleep(2000);
+
+    // Now find Easy Apply on the right panel
+    const easyApply = Array.from(document.querySelectorAll('button'))
+      .find(b => /easy apply/i.test(b.textContent || '') && !b.disabled && b.offsetParent !== null);
+
+    if (!easyApply) {
+      appliedJobIds.add(jobId);
+      continue;
     }
 
-    count++;
+    easyApply.click();
+    await sleep(delay);
 
+    // Handle the modal
+    const modal = document.querySelector('[role="dialog"]');
+    if (modal) {
+      // Click Next / Review if present
+      let next = Array.from(modal.querySelectorAll('button'))
+        .find(b => /next|review/i.test(b.textContent || ''));
+      if (next) {
+        next.click();
+        await sleep(delay);
+      }
+
+      // Click Submit
+      const submit = modal.querySelector('button[aria-label="Submit application"]') ||
+                     Array.from(modal.querySelectorAll('button'))
+                       .find(b => /submit application/i.test(b.textContent || ''));
+      if (submit) {
+        submit.click();
+        await sleep(delay + 500);
+      }
+
+      // Close modal
+      const close = modal.querySelector('button[aria-label="Dismiss"]') ||
+                    modal.querySelector('button[aria-label="Close"]');
+      if (close) {
+        close.click();
+        await sleep(800);
+      }
+    }
+
+    appliedJobIds.add(jobId);
+    count++;
     await chrome.storage.local.set({ count });
+  }
+}
 
     // Move to next job: scroll list further
     const list = document.querySelector(".jobs-search-results-list");
