@@ -1,20 +1,14 @@
 let stopRequested = false;
 let count = 0;
 
-chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-  if (msg.type === "RUN_SITE_AUTOMATION") {
-    stopRequested = false;
-    count = 0;
-    runSiteAutomation(msg.site, msg.settings).catch(console.error);
-    sendResponse({ ok: true });
-    return true;
+// Resume after page reload if automation is still running
+(async () => {
+  const data = await chrome.storage.local.get(["running", "count", "settings"]);
+  if (data.running && data.settings) {
+    count = data.count || 0;
+    runSiteAutomation(data.settings.activeSite || "linkedin", data.settings).catch(console.error);
   }
-  if (msg.type === "STOP_SITE_AUTOMATION") {
-    stopRequested = true;
-    sendResponse({ ok: true });
-    return true;
-  }
-});
+})();
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
@@ -77,6 +71,8 @@ async function runLinkedIn(max, delay) {
     }
 
     count++;
+
+    await chrome.storage.local.set({ count });
 
     // Move to next job: scroll list further
     const list = document.querySelector(".jobs-search-results-list");
